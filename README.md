@@ -1,5 +1,10 @@
 # H3 Optimizations
 
+For user-supplied prompts, see [custom-prompt serving](docs/SM120_DOCKER.md#custom-prompts-persistent-inference-server).
+The Docker `serve` / `generate` commands accept UTF-8 prompt files and keep
+benchmark-only static QKV calibration disabled. The `run` command retains the
+historical benchmark replay.
+
 H3 / FastH3 inference optimizations collected in one repository: **AdaLN reuse,
 MXFP8 projections and SwiGLU fusion, Sage/VSA attention, VAE kernels and scheduling,
 audio/video output overlap, and Ulysses/RDMA communication**.

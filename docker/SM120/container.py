@@ -20,10 +20,27 @@ def run(*args, env=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', choices=('check', 'download', 'caches', 'run', 'exec'))
+    p.add_argument('command', choices=('check', 'download', 'caches', 'run', 'serve', 'generate', 'exec'))
     p.add_argument('args', nargs=argparse.REMAINDER)
     a = p.parse_args()
     py = sys.executable
+    if a.command == 'generate':
+        os.execv(py, [py, str(ROOT / 'scripts/sku_inference.py'), 'generate', *a.args])
+    if a.command == 'serve':
+        if '--help' in a.args or '-h' in a.args:
+            os.execv(py, [py, str(ROOT / 'scripts/sku_inference.py'), 'serve', '--help'])
+        options = argparse.ArgumentParser(add_help=False)
+        options.add_argument('--case', choices=CASES, default=CASES[1])
+        selected, remaining = options.parse_known_args(a.args)
+        index = CASES.index(selected.case)
+        source = json.loads((Path('/models') / DIRECTORIES[index] / 'model-assets.json').read_text())
+        assets = dict(source, runtime=RUNTIMES[index], python=py,
+                      cuda='/opt/h3-cuda/nvidia/cu13',
+                      adaln='/models/' + ('guide' if index == 0 else 'fasth3') + '-adaln.safetensors')
+        path = Path('/tmp/h3-serving-assets.json')
+        path.write_text(json.dumps(assets, indent=2) + '\n')
+        os.execv(py, [py, str(ROOT / 'scripts/sku_inference.py'), 'serve',
+                     '--case', selected.case, '--assets', str(path), *remaining])
     if a.command == 'exec':
         if not a.args:
             p.error('exec requires a command')
@@ -42,7 +59,7 @@ def main():
         import diffusers
         import comfy_kitchen
         run('/opt/h3-cuda/nvidia/cu13/bin/nvcc', '--version')
-        run(py, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_sku_benchmark.py')
+        run(py, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_sku*.py')
         run(py, 'scripts/export_pro5000_reference.py', '--check')
         run(py, 'scripts/export_sku_tradeoffs.py', '--check')
         for runtime in RUNTIMES:

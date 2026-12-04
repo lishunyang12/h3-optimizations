@@ -156,6 +156,67 @@ Keep it mounted at `/models` on both machines: model views contain
 absolute symlinks inside that mount. Do not build independent sidecars and assume
 byte equality.
 
+## Custom prompts (persistent inference server)
+
+The `run` command replays historical benchmark requests. To supply your own
+text, use `serve` and `generate` from this source revision. Rebuild the image
+to include these commands; existing released archives do not include them.
+Only the selected case's model assets and AdaLN sidecar are needed for serving.
+
+```bash
+docker run --rm --gpus all --network host --ipc=host \
+  --device=/dev/infiniband --ulimit memlock=-1 --cap-add IPC_LOCK --cap-add SYS_NICE \
+  --mount type=bind,src="$PWD/h3-models",dst=/models \
+  --mount type=bind,src="$PWD/h3-results",dst=/results \
+  h3-sm120:20261027 serve --gpus 0,1,2,3,4,5,6,7 --output /results/serve
+```
+
+Wait for the server to report ready. In another terminal, save your prompt as
+UTF-8 text in `h3-results/prompt.txt`, then submit it:
+
+```bash
+docker run --rm --network host \
+  --mount type=bind,src="$PWD/h3-results",dst=/results \
+  h3-sm120:20261027 generate --prompt-file /results/prompt.txt \
+  --seed 2026 --output /results/custom.mp4
+```
+
+The default is FastH3 T2VA with the original 15-second, four-step media settings.
+Each call reads your text without substituting the benchmark prompt. Use a new
+output filename per call. For Ref2VA, pass `--case 5s-avatar-ref2va-4step` to
+both commands and supply `--reference /results/reference.png` to `generate`.
+This sends one independent request; it does not replay the avatar continuation
+sequence. The API remains available at `http://127.0.0.1:18126/v1/videos/sync`.
+
+For manual host setup, use:
+
+```bash
+python3 scripts/sku_inference.py serve --assets /tmp/h3-assets.json \
+  --gpus 0,1,2,3,4,5,6,7 --dry-run
+# Remove --dry-run after reviewing paths; it starts the persistent server.
+python3 scripts/sku_inference.py generate --prompt-file /tmp/prompt.txt \
+  --seed 2026 --output /tmp/custom.mp4
+```
+
+The experimental static E4M3 QKV transport sidecar is bound to a prompt hash,
+seed, schedule and media geometry. Its runtime checks intentionally reject other
+workloads. Custom-prompt serving disables that transport and removes only its
+binding fields, using the existing BF16 QKV transport instead. AdaLN caching,
+MXFP8/SwiGLU, attention, VAE and overlap settings remain as configured for the
+selected case. The shipped benchmark configurations already disable E4M3 QKV
+transport; an error mentioning `prompt_sha256` indicates a different enabled
+experimental configuration. Do not delete the hash check while keeping its
+calibrated scales active.
+
+This removes the static calibration's text restriction, not every model or kernel
+constraint: eight SM120 GPUs, memory/RDMA requirements, adapter schedules,
+supported media shapes and context limits still apply. A longer prompt within
+an existing rolling-continuation session can also exceed its fixed media origin;
+restart that session rather than changing its positional origin mid-generation.
+The historical timing and quality samples cover their recorded prompts only.
+Custom prompts and this serving entry point require GPU validation on the target
+machine; CPU launcher tests do not establish R6000D performance or output quality.
+
 ## Run and compare
 
 ```bash
