@@ -75,6 +75,11 @@ These are version constraints, not a universal pip installation command. Obtain
 compatible builds from their distribution channels. The repository's
 `flashinfer/` supplies the custom Python/CUDA sources. Run
 `python3 scripts/prepare_flashinfer.py` to obtain the pinned third-party headers.
+In a dedicated environment, remove incompatible `flashinfer-cubin` and
+`flashinfer-jit-cache` packages so the bundled kernels build from source. The
+CUDA toolkit must provide `libcudart.so` under the library search path used by
+the JIT linker. With the pinned CUDA 13.2 wheels, link `libcudart.so` to
+`libcudart.so.13` in the toolkit's `lib` directory if the unversioned name is missing.
 If comfy-kitchen is installed in a separate directory, add its `kitchen` path to
 the asset entries; the directory must include distribution metadata. The
 launcher checks dependency versions and fingerprints source and binary files.
@@ -92,7 +97,10 @@ python3 scripts/sku_benchmark.py prepare --variant reference --output /opt/h3-ru
 
 Use writable, previously nonexistent output directories. `prepare` verifies the
 September 23 source snapshot hashes, applies the exact historical patch or
-avatar overlay, and uses the bundled relative CAKE source location. Each runtime
+avatar overlay, and uses the bundled relative CAKE source location. The 15s
+runtime restores the pinned CAKE sources and validates the paired VAE's tile
+interface for chunked output. Prepare a fresh runtime directory when updating
+an existing setup. Each runtime
 receives a `sku-source.json` fingerprint checked before execution. Keep the two
 copies separate. The general integration under `vllm-omni/` is not a substitute
 for these historical runtimes.

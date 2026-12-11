@@ -122,12 +122,20 @@ def prepare(destination, variant='reference'):
     for rel, checksum in expected.items():
         if digest(ROOT / rel) != checksum:
             raise ValueError(f'Released source differs: {rel}')
-    shutil.copytree(ROOT / 'reference-runtime/vllm-omni', destination,
+    bundled = ROOT / 'reference-runtime/vllm-omni'
+    shutil.copytree(bundled, destination,
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    compatibility = {}
     if variant == 'reference':
         subprocess.run(['git', 'apply', '--check', str(patch)], cwd=destination, check=True)
         subprocess.run(['git', 'apply', str(patch)], cwd=destination, check=True)
-    if variant != 'reference':
+        vae_patch = ROOT / 'patches/reference-paired-vae-compatibility.patch'
+        subprocess.run(['git', 'apply', str(vae_patch)], cwd=destination, check=True)
+        cake_sources = 'vllm_omni/diffusion/attention/ops/h3_cake_grid_constant_sources'
+        shutil.copytree(bundled / cake_sources, destination / cake_sources)
+        compatibility = {'compatibility': {'paired_vae_patch_sha256': digest(vae_patch),
+                                          'restored_cake_sources': cake_sources}}
+    else:
         overlay = load(ROOT / 'repro/variants.json')[variant]
         for rel, checksum in overlay['files'].items():
             source = ROOT / overlay['overlay'] / rel
@@ -136,10 +144,11 @@ def prepare(destination, variant='reference'):
             (destination / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination / rel)
     rel = 'vllm_omni/diffusion/attention/ops/h3_cake_grid_constant.py'
-    shutil.copy2(ROOT / 'reference-runtime/vllm-omni' / rel, destination / rel)
+    shutil.copy2(bundled / rel, destination / rel)
     save(destination / 'sku-source.json', {
         'kind': 'historical-reconstructed', 'variant': variant, 'base_commit': profile['snapshot_commit'],
         'patch_sha256': digest(patch), 'relocation': rel,
+        **compatibility,
         'source': tree_identity(destination)})
     print(f'Prepared {destination}')
 
@@ -386,6 +395,7 @@ def run_case(args):
     report = {'schema': 1, 'case': args.case, 'status': 'preflight', 'requests': [],
               'case_identity': identity(case), 'gpu_before': selected,
               'host': {'platform': platform.platform(), 'cpu_count': os.cpu_count(),
+                       'cpu_affinity': sorted(os.sched_getaffinity(0)),
                        'lscpu': command(['lscpu']), 'topology': command(['nvidia-smi', 'topo', '-m'])},
               'configuration': case, 'started_at': time.time(),
               'command': resolved['command']}

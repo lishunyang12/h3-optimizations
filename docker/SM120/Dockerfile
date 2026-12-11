@@ -13,13 +13,16 @@ RUN python3 -m pip install --no-cache-dir \
     'torch==2.13.0+cu132' 'torchvision==0.28.0+cu132' \
     && python3 -m pip install --no-cache-dir --no-deps \
     --index-url https://download.pytorch.org/whl/cpu 'torchaudio==2.11.0+cpu' \
-    && python3 -m pip install --no-cache-dir -r /opt/h3-requirements.txt
+    && python3 -m pip install --no-cache-dir -r /opt/h3-requirements.txt \
+    && python3 -m pip uninstall -y flashinfer-cubin flashinfer-jit-cache
 # Match the separately recorded JIT toolchain, rather than the base image nvcc.
 RUN python3 -m pip install --no-cache-dir --no-deps --target /opt/h3-cuda \
     nvidia-cuda-nvcc==13.2.78 nvidia-cuda-crt==13.2.78 nvidia-nvvm==13.2.78 \
     nvidia-cuda-runtime==13.2.75 nvidia-cuda-cccl==13.2.75 \
     nvidia-nvjitlink==13.2.78 nvidia-cublas==13.4.0.1 \
-    nvidia-cusolver==12.2.0.1 nvidia-cusparse==12.7.10.1
+    nvidia-cusolver==12.2.0.1 nvidia-cusparse==12.7.10.1 \
+    && test -s /opt/h3-cuda/nvidia/cu13/lib/libcudart.so.13 \
+    && ln -s libcudart.so.13 /opt/h3-cuda/nvidia/cu13/lib/libcudart.so
 WORKDIR /opt/h3
 COPY . /opt/h3
 RUN python3 scripts/prepare_flashinfer.py \

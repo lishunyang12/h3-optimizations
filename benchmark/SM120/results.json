@@ -168,7 +168,7 @@
         "adapter_file": "vsa-datafree/adapter_model.safetensors"
       },
       "runtime_variant": "reference",
-      "reproduction_case_identity": "c5c48c20191ae82c6b18f702c78b0e371d25ff7b6a1695126348f768d7259d0b",
+      "reproduction_case_identity": "e826096b665c4fab9b59153db2169266824fc6b2f78fd283cb3c20b2158499f8",
       "receipt": "evidence/sku-15s-history.json",
       "receipt_sha256": "f6c061657a84a774abdd88cf5017165533806abe81c4dd7cdee83a79fa96e4c7",
       "original_artifact": "experiments/fasth3-fastest-plus-aac-20260918/runs/aac-r1/qualification.json",

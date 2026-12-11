@@ -1,7 +1,9 @@
 """CPU regression checks for custom-prompt serving and request construction."""
 import contextlib
 import copy
+import importlib.util
 import io
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
@@ -122,11 +124,33 @@ class InferenceTests(unittest.TestCase):
             self.assertNotEqual(*sessions)
 
     def test_container_help_needs_no_models_or_gpu_dependencies(self):
-        for command, option in [('serve', '--dry-run'), ('generate', '--prompt-file')]:
+        for command, option in [('serve', '--dry-run'), ('generate', '--prompt-file'),
+                                ('run', '--cases'), ('download', '--case'), ('caches', '--case')]:
             with self.subTest(command=command):
                 result = subprocess.run([sys.executable, str(b.ROOT / 'docker/SM120/container.py'),
                                          command, '--help'], capture_output=True, text=True, check=True)
                 self.assertIn(option, result.stdout)
+
+    def test_container_run_resolves_only_selected_model_assets(self):
+        spec = importlib.util.spec_from_file_location('h3_container', b.ROOT / 'docker/SM120/container.py')
+        container = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(container)
+        case = inference.DEFAULT_CASE
+        model = {'model': '/models/fasth3-assets/MiniMax-H3/FL2VA',
+                 'adapter': '/models/fasth3-assets/adapter.safetensors'}
+        with (patch.object(sys, 'argv', ['container.py', 'run', '--cases', case, '--dry-run']),
+              patch.object(container, 'model_assets', return_value=model) as assets,
+              patch.object(Path, 'write_text') as write,
+              patch.object(os, 'execv') as launch):
+            container.main()
+        assets.assert_called_once_with(1)
+        payload = json.loads(write.call_args.args[0])
+        self.assertEqual(set(payload), {case})
+        self.assertEqual(payload[case]['model'], model['model'])
+        self.assertEqual(payload[case]['adaln'], '/models/fasth3-adaln.safetensors')
+        argv = launch.call_args.args[1]
+        self.assertEqual(argv[argv.index('--cases') + 1], case)
+        self.assertIn('--dry-run', argv)
 
 
 if __name__ == '__main__':

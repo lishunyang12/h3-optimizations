@@ -1,0 +1,15 @@
+diff --git a/vllm_omni/diffusion/models/minimax_h3/vae.py b/vllm_omni/diffusion/models/minimax_h3/vae.py
+--- a/vllm_omni/diffusion/models/minimax_h3/vae.py
++++ b/vllm_omni/diffusion/models/minimax_h3/vae.py
+@@ -592,4 +592,10 @@ class MiniMaxH3VideoVAE(nn.Module, DistributedVaeMixin):
+-        if not self.supports_chunked_output():
++        paired = os.environ.get("VLLM_OMNI_H3_VAE_PAIR_PIPELINE", "0") == "1"
++        if paired and not all(
++            callable(getattr(self.model, name, None))
++            for name in ("decode", "split_tiles", "blend")
++        ):
++            raise RuntimeError("MiniMax H3 paired decode requires native tile decode, split and blend")
++        if not paired and not self.supports_chunked_output():
+             raise RuntimeError("MiniMax H3 checkpoint does not expose chunked VAE decode output")
+         raw = (
+             os.environ.get(

@@ -12,10 +12,22 @@ ROOT = Path(__file__).resolve().parents[2]
 CASES = ('5s-avatar-ref2va-4step', '15s-4step-mxfp8-sage-nvfp4')
 RUNTIMES = ('/opt/h3-runtime-avatar5', '/opt/h3-runtime-15s')
 DIRECTORIES = ('avatar-assets', 'fasth3-assets')
+MODELS = Path('/models')
+ADALN = ('guide-adaln.safetensors', 'fasth3-adaln.safetensors')
 
 
 def run(*args, env=None):
     subprocess.run([str(x) for x in args], check=True, env=env, cwd=ROOT)
+
+
+def model_assets(index):
+    path = MODELS / DIRECTORIES[index] / 'model-assets.json'
+    return json.loads(path.read_text())
+
+
+def benchmark_assets(index, python):
+    return dict(model_assets(index), runtime=RUNTIMES[index], python=python,
+                cuda='/opt/h3-cuda/nvidia/cu13', adaln=str(MODELS / ADALN[index]))
 
 
 def main():
@@ -33,12 +45,8 @@ def main():
         options.add_argument('--case', choices=CASES, default=CASES[1])
         selected, remaining = options.parse_known_args(a.args)
         index = CASES.index(selected.case)
-        source = json.loads((Path('/models') / DIRECTORIES[index] / 'model-assets.json').read_text())
-        assets = dict(source, runtime=RUNTIMES[index], python=py,
-                      cuda='/opt/h3-cuda/nvidia/cu13',
-                      adaln='/models/' + ('guide' if index == 0 else 'fasth3') + '-adaln.safetensors')
         path = Path('/tmp/h3-serving-assets.json')
-        path.write_text(json.dumps(assets, indent=2) + '\n')
+        path.write_text(json.dumps(benchmark_assets(index, py), indent=2) + '\n')
         os.execv(py, [py, str(ROOT / 'scripts/sku_inference.py'), 'serve',
                      '--case', selected.case, '--assets', str(path), *remaining])
     if a.command == 'exec':
@@ -72,23 +80,22 @@ def main():
             print(f'Runtime CLI import passed: {runtime}', flush=True)
         print('CPU/package checks passed; no GPU inference was performed.', flush=True)
         return
-    if a.command == 'download':
-        if a.args:
-            p.error('download takes no arguments; mount a writable /models directory')
-        for name, directory in zip(CASES, DIRECTORIES):
-            run(py, 'scripts/sku_models.py', '--case', name, '--download',
-                '--output', Path('/models') / directory)
-        return
-    if a.command == 'caches':
-        if a.args:
-            p.error('caches takes no arguments; mount the downloaded /models directory')
-        for index, directory in enumerate(DIRECTORIES):
-            assets = json.loads((Path('/models') / directory / 'model-assets.json').read_text())
+    if a.command in ('download', 'caches'):
+        options = argparse.ArgumentParser(prog=f'{p.prog} {a.command}')
+        options.add_argument('--case', choices=CASES, help='Prepare a single workload')
+        selected = options.parse_args(a.args)
+        indices = (CASES.index(selected.case),) if selected.case else range(len(CASES))
+        for index in indices:
+            if a.command == 'download':
+                run(py, 'scripts/sku_models.py', '--case', CASES[index], '--download',
+                    '--output', MODELS / DIRECTORIES[index])
+                continue
+            assets = model_assets(index)
             env = dict(os.environ, PYTHONPATH=RUNTIMES[index])
             if index == 0:
                 run(py, 'scripts/sku_adaln.py', '--runtime', RUNTIMES[index],
                     '--transformer-path', Path(assets['model']) / 'transformer',
-                    '--output', '/models/guide-adaln.safetensors', env=env)
+                    '--output', MODELS / ADALN[index], env=env)
             else:
                 run(py, 'reference-runtime/tools/minimax_h3/build_adaln_cache.py',
                     '--transformer-path', Path(assets['model']) / 'transformer',
@@ -96,18 +103,21 @@ def main():
                     '--fasth3-adapter', assets['adapter'],
                     '--base-schedule', '0.999', '0.749', '0.5', '0.25', '0.0',
                     '--flow-shift', '12', '--audio-flow-shift', '3',
-                    '--output', '/models/fasth3-adaln.safetensors', env=env)
+                    '--output', MODELS / ADALN[index], env=env)
         return
-    assets = {}
-    for index, (name, directory) in enumerate(zip(CASES, DIRECTORIES)):
-        source = json.loads((Path('/models') / directory / 'model-assets.json').read_text())
-        assets[name] = dict(source, runtime=RUNTIMES[index], python=py,
-                            cuda='/opt/h3-cuda/nvidia/cu13',
-                            adaln='/models/' + ('guide' if index == 0 else 'fasth3') + '-adaln.safetensors')
+    if '--help' in a.args or '-h' in a.args:
+        os.execv(py, [py, str(ROOT / 'scripts/sku_benchmark.py'), 'suite', '--help'])
+    options = argparse.ArgumentParser(add_help=False)
+    options.add_argument('--cases', default='main')
+    selected, remaining = options.parse_known_args(a.args)
+    names = CASES if selected.cases == 'main' else selected.cases.split(',')
+    if any(name not in CASES for name in names):
+        p.error(f'--cases must be main or a comma-separated list of {", ".join(CASES)}')
+    assets = {name: benchmark_assets(CASES.index(name), py) for name in names}
     path = Path('/tmp/h3-container-assets.json')
     path.write_text(json.dumps(assets, indent=2) + '\n')
-    os.execv(py, [py, str(ROOT / 'scripts/sku_benchmark.py'), 'suite', '--cases', 'main',
-                 '--assets', str(path), *a.args])
+    os.execv(py, [py, str(ROOT / 'scripts/sku_benchmark.py'), 'suite', '--cases', selected.cases,
+                 '--assets', str(path), *remaining])
 
 
 if __name__ == '__main__':

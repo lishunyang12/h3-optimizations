@@ -9,11 +9,10 @@ FlashInfer headers and both reconstructed historical runtimes. Model weights,
 AdaLN caches and results live in mounted directories. It runs exactly the
 deployed 5s avatar and the selected 15s FastH3 reference.
 
-**Once this image is loaded, you do not need to clone the repository, install
-Python dependencies on the host, run `sku_benchmark.py prepare`, or edit an asset
-JSON.** Both runtimes are included, and the container generates its asset
-configuration from the downloaded model metadata. The remaining steps are
-external model/cache preparation and the Docker run command. See the
+Build the current image to use the public reproduction entry points. Both
+runtimes are included, and the container generates its asset configuration
+from the downloaded model metadata. Prepare or mount model assets and caches
+before running the benchmark. See the
 [PRO 5500 Docker walkthrough](PRO5500.md#docker-image-recommended).
 
 ## Host requirements
@@ -37,7 +36,7 @@ issue: build the image and download the weights first, then transfer them.
 
 ## Get the prebuilt image
 
-The prebuilt image is distributed through the
+The October image is retained through the
 [Docker image release](https://github.com/lishunyang12/h3-optimizations/releases/tag/sm120-docker-20261027).
 Download its `download-image.sh`, then run `bash download-image.sh` to fetch and
 verify every archive part and load the image. Parts remain below GitHub's
@@ -52,27 +51,59 @@ bash download-image.sh
 docker run --rm h3-sm120:20261027 check
 ```
 
-If the image is already loaded, continue to
-[Download models and prepare caches](#download-models-and-prepare-caches).
-
 `h3-sm120:20261027` is the tag loaded by that archive, not a registry address
 for `docker pull`. Model weights are downloaded separately. The base is pinned by
 digest; the core workload packages and separately installed CUDA JIT toolchain
 are pinned by version. `/opt/h3-image-packages.txt` records the resolved complete
 environment. Use the same built image on both machines for comparison; rebuilding
-later can resolve different transitive packages.
+later can resolve different transitive packages. The October image predates
+the FastH3 compatibility fixes and workload selection flags used below.
 
-## Build from source (optional)
+## Build from source
 
-Use this only if you want to build your own image. Downloading the prebuilt image
-and building from source are two ways to obtain an image; only one is needed.
+Build this image for the commands below, including the single-workload
+FastH3 benchmark:
 
 ```bash
 git clone https://github.com/lishunyang12/h3-optimizations.git
 cd h3-optimizations
-docker build -f docker/SM120/Dockerfile -t h3-sm120:20261027 .
-docker run --rm h3-sm120:20261027 check
+docker build -f docker/SM120/Dockerfile -t h3-sm120:repro .
+docker run --rm h3-sm120:repro check
 ```
+
+## Run only 15s FastH3 on PRO 6000
+
+Use eight idle RTX PRO 6000 Blackwell Server Edition GPUs on one node with RDMA.
+Mount an existing prepared FastH3 model directory and AdaLN cache, or create them
+once:
+
+```bash
+mkdir -p h3-models h3-results
+case_name=15s-4step-mxfp8-sage-nvfp4
+docker run --rm -v "$PWD/h3-models:/models" h3-sm120:repro download --case "$case_name"
+docker run --rm --gpus '"device=0"' --ipc=host -v "$PWD/h3-models:/models" \
+  h3-sm120:repro caches --case "$case_name"
+```
+
+Launch from a CPU allocation with the affinity you intend to measure. For
+example, request 64 logical CPUs per task in Slurm. The following passes the
+current process's allowed CPU list to Docker and records the effective list
+in `result.json`:
+
+```bash
+cpu_set=$(awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status)
+docker run --rm --cpuset-cpus "$cpu_set" --gpus all --pid=host --ipc=host --network=host \
+  --device=/dev/infiniband --ulimit memlock=-1 --cap-add IPC_LOCK --cap-add SYS_NICE \
+  -v "$PWD/h3-models:/models:ro" -v "$PWD/h3-results:/results" \
+  h3-sm120:repro run --cases 15s-4step-mxfp8-sage-nvfp4 \
+  --gpus 0,1,2,3,4,5,6,7 --output /results/pro6000
+```
+
+Use a new output directory for each run. The benchmark replays one warmup
+and three timed requests and validates the resulting 1280×704, 362-frame MP4s.
+The tested host recorded 10.340 s with 64 logical CPUs and 10.011 s with
+256. These are measurements of the tested affinities and NUMA placements.
+[PRO 6000 results](../benchmark/SM120/pro6000-fasth3.html)
 
 ## Download models and prepare caches
 
@@ -95,7 +126,7 @@ No image rebuild is required for this download workaround.
 mkdir -p "$PWD/h3-models" "$PWD/h3-results"
 docker run --rm -i \
   --mount type=bind,src="$PWD/h3-models",dst=/models \
-  h3-sm120:20261027 exec bash -se <<'SH'
+  h3-sm120:repro exec bash -se <<'SH'
 hf download MiniMaxAI/MiniMax-H3 \
   --revision 42ed227ee7df40d41602854ae760620d6eb651fe \
   --include "Ref2VA/*" \
@@ -132,22 +163,15 @@ generated avatar sidecar is not assumed byte-identical to the retained cache:
 ```bash
 docker run --rm --gpus '"device=0"' --ipc=host \
   --mount type=bind,src="$PWD/h3-models",dst=/models \
-  h3-sm120:20261027 caches
+  h3-sm120:repro caches
 ```
 
-The `caches` command requires both outputs to be absent. If you already copied
-the original avatar cache, build only the missing FastH3 sidecar:
+To build only the missing FastH3 sidecar, select the FastH3 case:
 
 ```bash
 docker run --rm --gpus '"device=0"' --ipc=host \
   --mount type=bind,src="$PWD/h3-models",dst=/models \
-  -e PYTHONPATH=/opt/h3-runtime-15s \
-  h3-sm120:20261027 exec python3 reference-runtime/tools/minimax_h3/build_adaln_cache.py \
-  --transformer-path /models/fasth3-assets/MiniMax-H3/FL2VA/transformer \
-  --model-variant fl2va --mode t2va \
-  --fasth3-adapter /models/fasth3-assets/adapter/vsa-datafree/adapter_model.safetensors \
-  --base-schedule 0.999 0.749 0.5 0.25 0.0 --flow-shift 12 --audio-flow-shift 3 \
-  --output /models/fasth3-adaln.safetensors
+  h3-sm120:repro caches --case 15s-4step-mxfp8-sage-nvfp4
 ```
 
 Copy the complete model directory, including both sidecars, to the
@@ -168,7 +192,7 @@ docker run --rm --gpus all --network host --ipc=host \
   --device=/dev/infiniband --ulimit memlock=-1 --cap-add IPC_LOCK --cap-add SYS_NICE \
   --mount type=bind,src="$PWD/h3-models",dst=/models \
   --mount type=bind,src="$PWD/h3-results",dst=/results \
-  h3-sm120:20261027 serve --gpus 0,1,2,3,4,5,6,7 --output /results/serve
+  h3-sm120:repro serve --gpus 0,1,2,3,4,5,6,7 --output /results/serve
 ```
 
 Wait for the server to report ready. In another terminal, save your prompt as
@@ -177,7 +201,7 @@ UTF-8 text in `h3-results/prompt.txt`, then submit it:
 ```bash
 docker run --rm --network host \
   --mount type=bind,src="$PWD/h3-results",dst=/results \
-  h3-sm120:20261027 generate --prompt-file /results/prompt.txt \
+  h3-sm120:repro generate --prompt-file /results/prompt.txt \
   --seed 2026 --output /results/custom.mp4
 ```
 
@@ -224,7 +248,7 @@ docker run --rm --gpus all --pid=host --ipc=host --network=host \
   --device=/dev/infiniband --ulimit memlock=-1 --cap-add IPC_LOCK --cap-add SYS_NICE \
   --mount type=bind,src="$PWD/h3-models",dst=/models,readonly \
   --mount type=bind,src="$PWD/h3-results",dst=/results \
-  h3-sm120:20261027 run \
+  h3-sm120:repro run \
   --gpus 0,1,2,3,4,5,6,7 --output /results/pro5000
 ```
 
@@ -242,7 +266,7 @@ Copy both result directories onto one machine and run the strict comparator:
 ```bash
 docker run --rm \
   --mount type=bind,src="$PWD/h3-results",dst=/results \
-  h3-sm120:20261027 exec python3 scripts/sku_benchmark.py compare \
+  h3-sm120:repro exec python3 scripts/sku_benchmark.py compare \
   /results/pro5000/5s-avatar-ref2va-4step/result.json \
   /results/pro5500/5s-avatar-ref2va-4step/result.json \
   --output /results/avatar-comparison.json
@@ -252,12 +276,10 @@ docker run --rm \
 For an offline target, transfer the identical local image:
 
 ```bash
-docker save h3-sm120:20261027 | gzip > h3-sm120-20261027.tar.gz
+docker save h3-sm120:repro | gzip > h3-sm120-repro.tar.gz
 # On the target, after transferring this archive and h3-models:
-gzip -dc h3-sm120-20261027.tar.gz | docker load
+gzip -dc h3-sm120-repro.tar.gz | docker load
 ```
 
-The container build and CPU checks do not establish GPU correctness, target
-memory fit, or new performance. Fresh GPU runs of the packaged launcher remain
-pending on both SKUs. The published PRO 5000 numbers retain their historical
-measurement status.
+The [PRO 6000 results](../benchmark/SM120/pro6000-fasth3.html) cover the 15s
+FastH3 case. The published PRO 5000 numbers remain historical measurements.

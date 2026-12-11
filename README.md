@@ -10,6 +10,7 @@ MXFP8 projections and SwiGLU fusion, Sage/VSA attention, VAE kernels and schedul
 audio/video output overlap, and Ulysses/RDMA communication**.
 
 [PRO 5000 data](benchmark/SM120/README.md) ·
+[PRO 6000 results](benchmark/SM120/pro6000-fasth3.html) ·
 [Run on PRO 5500](docs/PRO5500.md) ·
 [Docker setup](docs/SM120_DOCKER.md) ·
 [Intermediate stages](benchmark/SM120/TRADEOFFS.md) ·
@@ -43,12 +44,17 @@ explains hardware attribution and timing boundaries.
 | Prepare, run and compare | [Target-machine guide](docs/PRO5500.md) · [Full setup](docs/CROSS_SKU_REPRO.md) |
 | Original receipts and checks | [Artifact audit](evidence/sku-evidence-audit.json) · [Package validation](evidence/sku-package-validation.json) |
 
-With the [prebuilt Docker image](docs/SM120_DOCKER.md#get-the-prebuilt-image), follow
-the [PRO 5500 Docker walkthrough](docs/PRO5500.md#docker-image-recommended). The
-image includes both prepared runtimes and the Python/CUDA environment, and it
-generates asset paths automatically. Prepare weights and caches once, mount them,
-and use the container's `run` command. No host repository clone, runtime
-preparation or manual asset JSON is needed.
+Build the [current Docker image](docs/SM120_DOCKER.md#build-from-source) for the
+[PRO 5500 walkthrough](docs/PRO5500.md#docker-image-recommended) or the
+[single-case PRO 6000 run](docs/SM120_DOCKER.md#run-only-15s-fasth3-on-pro-6000).
+The image includes both prepared runtimes and the Python/CUDA environment.
+Prepare weights and caches once, then mount them for the container's `run`
+command. The container generates asset paths automatically.
+
+On eight RTX PRO 6000 Blackwell Server Edition GPUs, the 15s case achieved a
+**10.011 s** HTTP median with 256 logical CPUs and **10.340 s** with 64.
+The [PRO 6000 report](benchmark/SM120/pro6000-fasth3.html) gives the three
+samples per setting, CPU affinity and output-stage timings.
 
 For the **manual host-Python setup**, prepare the environment, weights and caches
 using the [setup guide](docs/CROSS_SKU_REPRO.md), then edit the asset JSON:
