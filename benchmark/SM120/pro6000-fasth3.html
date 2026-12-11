@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Eight-GPU FastH3 results on RTX PRO 6000 Blackwell Server Edition, including CPU affinity scaling.">
+  <title>FastH3 benchmark on 8× RTX PRO 6000</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f6f1;
+      --ink: #172a2d;
+      --muted: #4b6466;
+      --teal: #005f52;
+      --mint: #c3f3df;
+      --rule: #d0dcd7;
+      --track: #e2e9e4;
+      --historical: #516a72;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, sans-serif; }
+    a { color: var(--teal); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    .shell { width: min(960px, calc(100% - 2.5rem)); margin-inline: auto; }
+    .header { background: #102f2c; color: #f1f8f4; padding-block: clamp(2.5rem, 8vw, 5rem); }
+    .header a { color: var(--mint); }
+    h1 { margin: .6rem 0 .3rem; max-width: 16ch; font-size: clamp(2.4rem, 7vw, 4.4rem); line-height: 1.03; letter-spacing: -.06em; }
+    h2 { margin: 0 0 .75rem; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.1; letter-spacing: -.035em; }
+    p { margin: .65rem 0 0; }
+    .meta { color: #cadfda; }
+    .hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1.3rem; }
+    .hero strong { color: var(--mint); font-size: clamp(2rem, 6vw, 3.35rem); letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1; }
+    .hero span { font-size: clamp(1.05rem, 3vw, 1.35rem); }
+    main { padding-block: 2rem 3.5rem; }
+    section { padding-block: clamp(1.15rem, 4vw, 2rem); border-bottom: 1px solid var(--rule); }
+    .subtle { color: var(--muted); }
+    .comparison { display: grid; gap: .7rem; list-style: none; padding: 0; margin: 1.45rem 0 .9rem; }
+    .comparison li { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 2.2fr) 5.9rem; gap: .65rem; align-items: center; }
+    .track { overflow: hidden; height: .7rem; border-radius: 1rem; background: var(--track); }
+    .bar { display: block; width: var(--width); height: 100%; background: var(--teal); border-radius: 1rem; }
+    .historical .bar { background: var(--historical); }
+    .realtime .bar { background: #9b6422; }
+    .time { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid var(--rule); padding: .6rem .7rem; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; padding-left: .25rem; }
+    thead th { color: var(--muted); font-size: .84rem; font-weight: 650; }
+    .best { background: #e1f3e9; font-weight: 700; }
+    .notes { padding-left: 1.3rem; margin: .8rem 0 0; }
+    .notes li + li { margin-top: .55rem; }
+    @media (max-width: 540px) {
+      .comparison li { grid-template-columns: minmax(0, 1fr) 5.6rem; gap: .25rem .5rem; }
+      .comparison li .track { grid-row: 2; grid-column: 1 / -1; }
+      .comparison { gap: .8rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="shell">
+      <a href="../../README.md">H3 Optimizations</a>
+      <h1>FastH3 on 8× RTX PRO 6000</h1>
+      <p class="meta">Blackwell Server Edition · December 11, 2026</p>
+      <p class="hero"><strong>10.011 s</strong><span>to generate a 15.083 s, 1280 × 704 video</span></p>
+      <p class="meta">256 logical CPUs · 128 physical cores · 0.664 real-time factor · four denoising steps</p>
+    </div>
+  </header>
+  <main class="shell">
+    <section aria-labelledby="comparison">
+      <h2 id="comparison">Complete MP4 latency</h2>
+      <p class="subtle">Median of three HTTP requests after one warmup. Lower is faster.</p>
+      <ul class="comparison">
+        <li class="current"><span>PRO 6000 · 8 logical CPUs</span><span class="track" aria-hidden="true"><span class="bar" style="--width:100.00%"></span></span><strong class="time">21.837 s</strong></li>
+        <li class="current"><span>PRO 6000 · 64 logical CPUs</span><span class="track" aria-hidden="true"><span class="bar" style="--width:47.35%"></span></span><strong class="time">10.340 s</strong></li>
+        <li class="current"><span>PRO 6000 · 128 logical CPUs</span><span class="track" aria-hidden="true"><span class="bar" style="--width:46.08%"></span></span><strong class="time">10.063 s</strong></li>
+        <li class="current"><span>PRO 6000 · 256 logical CPUs</span><span class="track" aria-hidden="true"><span class="bar" style="--width:45.84%"></span></span><strong class="time">10.011 s</strong></li>
+        <li class="historical"><span>PRO 5000-class · historical</span><span class="track" aria-hidden="true"><span class="bar" style="--width:60.92%"></span></span><strong class="time">13.304 s</strong></li>
+        <li class="realtime"><span>Video playback duration</span><span class="track" aria-hidden="true"><span class="bar" style="--width:69.07%"></span></span><strong class="time">15.083 s</strong></li>
+      </ul>
+      <p>The best measured PRO 6000 median is 5.072 s shorter than playback and 3.293 s shorter than the 13.304 s PRO 5000-class result. The PRO 5000-class result is a historical reference from a separate system and run. <a href="README.md">Historical benchmark notes</a></p>
+    </section>
+
+    <section aria-labelledby="cpu-scaling">
+      <h2 id="cpu-scaling">CPU affinity scaling</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="CPU affinity benchmark samples">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Logical CPUs</th>
+              <th scope="col">Physical cores</th>
+              <th scope="col">HTTP samples (s)</th>
+              <th scope="col">Median (s)</th>
+              <th scope="col">First frame chunk to MP4 (s)</th>
+              <th scope="col">H.264 encode and mux (s)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">8</th><td>4 (1 NUMA node)</td><td>21.898 / 18.349 / 21.837</td><td>21.837</td><td>9.897</td><td>4.203</td></tr>
+            <tr><th scope="row">64</th><td>32 (1 NUMA node)</td><td>10.448 / 10.339 / 10.340</td><td>10.340</td><td>1.669</td><td>0.985</td></tr>
+            <tr><th scope="row">128</th><td>64 (1 NUMA node)</td><td>10.064 / 10.008 / 10.063</td><td>10.063</td><td>1.658</td><td>0.875</td></tr>
+            <tr class="best"><th scope="row">256</th><td>128 (2 NUMA nodes)</td><td>10.041 / 10.006 / 10.011</td><td>10.011</td><td>1.653</td><td>0.875</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Going from 8 to 64 logical CPUs reduced the HTTP median by 11.497 s. The larger allocations measured 128 logical CPUs at 10.063 s and 256 logical CPUs at 10.011 s. The 64-CPU run was 0.329 s from the lowest observed median. These measurements cover the listed CPU affinities and NUMA placements on this host.</p>
+      <p class="subtle">Output-stage columns show medians across the three measured requests. Encoding overlaps the output pipeline. The chunk timer starts after the first decoded chunk becomes available and excludes the time to produce that chunk.</p>
+      <p>At 64 logical CPUs, the three VAE and audio start-to-HTTP completion intervals were approximately 2–3 s, based on server timestamps with one-second resolution.</p>
+    </section>
+
+    <section aria-labelledby="method">
+      <h2 id="method">Workload and checks</h2>
+      <ul class="notes">
+        <li>MiniMax-H3 FL2VA and the FastH3 Preview LoRA, using the repository’s fixed prompt and seed. Four denoising steps with 362 frames at 24 fps, 1280 × 704, H.264 video and AAC audio.</li>
+        <li>Eight GPUs on one node, TP1/SP8, AdaLN cache, MXFP8 DiT with fused SwiGLU, FastVideo VSA with FlashInfer Sage/CAKE, BF16 Ulysses over RDMA, paired NVFP4 video VAE, chunked MP4 output and early AAC.</li>
+        <li>HTTP timing ends when the complete MP4 is saved. Warmup, cold start and subsequent media validation are excluded. Each measured MP4 passed full audio and video decode, frame-count and resolution checks.</li>
+        <li>PRO 6000 runs used matching workload, asset, software and runtime source fingerprints. CPU affinity changed between runs. MP4 hashes differed across some affinity settings even though the decoded media met the same contract.</li>
+        <li>Container compatibility adjustments retained the matching CUDA runtime library, restored the repository-pinned CAKE sources and validated the paired VAE against its tile interface. Chunked MP4 was the active output path.</li>
+      </ul>
+    </section>
+  </main>
+  <script id="benchmark-results" type="application/json">
+{
+  "date_utc": "2026-12-11",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "gpu_count": 8,
+  "workload": {
+    "width": 1280,
+    "height": 704,
+    "frames": 362,
+    "fps": 24,
+    "steps": 4
+  },
+  "historical_pro_5000_class_http_seconds": [
+    13.281,
+    13.304,
+    13.348
+  ],
+  "case_sha256": "e826096b665c4fab9b59153db2169266824fc6b2f78fd283cb3c20b2158499f8",
+  "asset_sha256": "18fbe223609075441c1dad5164b5736a99b7826c0ce3ae8ce0e0c8d483d8f92c",
+  "source_sha256": "81cddc9b2c1dd985f95320d69af1f48afea25de726d1ac47eb374a6d830dcf29",
+  "runs": [
+    {
+      "logical_cpus": 8,
+      "physical_cores": 4,
+      "numa_nodes": 1,
+      "samples": [
+        {
+          "http_seconds": 21.897517561001223,
+          "first_chunk_to_mp4_seconds": 10.233,
+          "video_encode_mux_seconds": 3.547,
+          "mp4_sha256": "48d831f3337530f7aba5a9ffcce5e542adb3ca63d2d9f065a3382e231da99d7a"
+        },
+        {
+          "http_seconds": 18.34899828000016,
+          "first_chunk_to_mp4_seconds": 6.765,
+          "video_encode_mux_seconds": 4.203,
+          "mp4_sha256": "48d831f3337530f7aba5a9ffcce5e542adb3ca63d2d9f065a3382e231da99d7a"
+        },
+        {
+          "http_seconds": 21.836922471000435,
+          "first_chunk_to_mp4_seconds": 9.897,
+          "video_encode_mux_seconds": 4.411,
+          "mp4_sha256": "48d831f3337530f7aba5a9ffcce5e542adb3ca63d2d9f065a3382e231da99d7a"
+        }
+      ],
+      "http_median_seconds": 21.836922471000435,
+      "first_chunk_to_mp4_median_seconds": 9.897,
+      "video_encode_mux_median_seconds": 4.203
+    },
+    {
+      "logical_cpus": 64,
+      "physical_cores": 32,
+      "numa_nodes": 1,
+      "samples": [
+        {
+          "http_seconds": 10.447581374999572,
+          "first_chunk_to_mp4_seconds": 1.7,
+          "video_encode_mux_seconds": 1.022,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.339405937000265,
+          "first_chunk_to_mp4_seconds": 1.669,
+          "video_encode_mux_seconds": 0.985,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.339884381999582,
+          "first_chunk_to_mp4_seconds": 1.65,
+          "video_encode_mux_seconds": 0.91,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        }
+      ],
+      "http_median_seconds": 10.339884381999582,
+      "first_chunk_to_mp4_median_seconds": 1.669,
+      "video_encode_mux_median_seconds": 0.985
+    },
+    {
+      "logical_cpus": 128,
+      "physical_cores": 64,
+      "numa_nodes": 1,
+      "samples": [
+        {
+          "http_seconds": 10.064362768000137,
+          "first_chunk_to_mp4_seconds": 1.658,
+          "video_encode_mux_seconds": 0.923,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.007614088000992,
+          "first_chunk_to_mp4_seconds": 1.667,
+          "video_encode_mux_seconds": 0.875,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.06289287799882,
+          "first_chunk_to_mp4_seconds": 1.649,
+          "video_encode_mux_seconds": 0.806,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        }
+      ],
+      "http_median_seconds": 10.06289287799882,
+      "first_chunk_to_mp4_median_seconds": 1.658,
+      "video_encode_mux_median_seconds": 0.875
+    },
+    {
+      "logical_cpus": 256,
+      "physical_cores": 128,
+      "numa_nodes": 2,
+      "samples": [
+        {
+          "http_seconds": 10.04121830600161,
+          "first_chunk_to_mp4_seconds": 1.681,
+          "video_encode_mux_seconds": 0.922,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.005558024000493,
+          "first_chunk_to_mp4_seconds": 1.653,
+          "video_encode_mux_seconds": 0.875,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        },
+        {
+          "http_seconds": 10.01101707000089,
+          "first_chunk_to_mp4_seconds": 1.653,
+          "video_encode_mux_seconds": 0.848,
+          "mp4_sha256": "3da4525290c65ed4b295e282f5fdb63866a67c1f155e2796f77b1c17a652ad7a"
+        }
+      ],
+      "http_median_seconds": 10.01101707000089,
+      "first_chunk_to_mp4_median_seconds": 1.653,
+      "video_encode_mux_median_seconds": 0.875
+    }
+  ]
+}
+  </script>
+</body>
+</html>
