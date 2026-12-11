@@ -131,6 +131,6 @@ See [validation](docs/VALIDATION.md) for checks performed for this release.
 Apache-2.0 for this project's packaging and optimization contributions, with
 original third-party notices and licenses preserved. See [LICENSE](LICENSE),
 [NOTICE](NOTICE) and [third-party provenance](docs/THIRD_PARTY.md).
-Model weights, generated videos and credentials are not distributed here.
+The [PRO 6000 report](benchmark/SM120/pro6000-fasth3.html) includes three FastH3 video previews.
 The fixed avatar benchmark reference image is included under `repro/inputs/`;
 obtain model weights separately under their source terms.

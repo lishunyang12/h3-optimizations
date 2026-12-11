@@ -27,6 +27,10 @@
     h1 { margin: .6rem 0 .3rem; max-width: 16ch; font-size: clamp(2.4rem, 7vw, 4.4rem); line-height: 1.03; letter-spacing: -.06em; }
     h2 { margin: 0 0 .75rem; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.1; letter-spacing: -.035em; }
     p { margin: .65rem 0 0; }
+    .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
+    figure { margin: 0; min-width: 0; }
+    video { display: block; width: 100%; aspect-ratio: 1280 / 704; border-radius: .65rem; background: #102f2c; }
+    figcaption { padding-top: .4rem; font-weight: 650; }
     .meta { color: #cadfda; }
     .hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1.3rem; }
     .hero strong { color: var(--mint); font-size: clamp(2rem, 6vw, 3.35rem); letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -67,6 +71,33 @@
     </div>
   </header>
   <main class="shell">
+    <section aria-labelledby="examples">
+      <h2 id="examples">FastH3 dialogue scenes</h2>
+      <p class="subtle">Moon Teahouse comes from a timed run. The two custom scenes use the four-step BF16 DiT path. All three clips are re-encoded for web playback.</p>
+      <div class="examples">
+        <figure>
+          <video controls playsinline preload="metadata" aria-label="Moon Teahouse">
+            <source src="pro6000-media/moon-teahouse.mp4" type="video/mp4">
+            <a href="pro6000-media/moon-teahouse.mp4">Moon Teahouse MP4</a>
+          </video>
+          <figcaption>Moon Teahouse</figcaption>
+        </figure>
+        <figure>
+          <video controls playsinline preload="metadata" aria-label="The Last Train">
+            <source src="pro6000-media/last-train.mp4" type="video/mp4">
+            <a href="pro6000-media/last-train.mp4">The Last Train MP4</a>
+          </video>
+          <figcaption>The Last Train</figcaption>
+        </figure>
+        <figure>
+          <video controls playsinline preload="metadata" aria-label="The Unsent Letter">
+            <source src="pro6000-media/unsent-letter.mp4" type="video/mp4">
+            <a href="pro6000-media/unsent-letter.mp4">The Unsent Letter MP4</a>
+          </video>
+          <figcaption>The Unsent Letter</figcaption>
+        </figure>
+      </div>
+    </section>
     <section aria-labelledby="comparison">
       <h2 id="comparison">Complete MP4 latency</h2>
       <p class="subtle">Median of three HTTP requests after one warmup. Lower is faster.</p>
