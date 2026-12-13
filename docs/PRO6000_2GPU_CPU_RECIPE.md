@@ -2,19 +2,21 @@
 
 Give this page to an agent with access to a Linux Docker host. Run the
 FastH3 test on two idle RTX PRO 6000 Blackwell GPUs and the x264 test on each
-CPU host being compared. Use the same repository commit, CPU placement,
-encoder threads per stream, and concurrency on both hosts.
+CPU host being compared. Use the same repository commit, logical CPU count,
+socket placement, SMT policy, encoder threads per stream, and concurrency
+on both hosts.
 
 The FastH3 workload uses the pinned FL2VA checkpoint, four-step FastH3 LoRA,
 AdaLN cache, fixed reference prompt and seed. Its output is **1280×704,
 362 frames, 24 fps, 15.083 s**, with audio. This two-card recipe uses BF16
-DiT and sparse attention, TP1/SP2, NCCL shared-memory transport, and CPU MP4
-encoding. The [eight-card report](../benchmark/SM120/pro6000-fasth3.html)
+DiT and FlashInfer block-sparse attention, TP1/SP2, NCCL shared-memory
+transport, and CPU MP4 encoding. The [eight-card report](../benchmark/SM120/pro6000-fasth3.html)
 covers the separate MXFP8 and RDMA workload.
 
-The CPU-only path has completed a smoke test. End-to-end validation of the
-two-GPU profile is in progress. An earlier Sage and peer-to-peer profile
-hit a GPU driver fault during warmup.
+Validated on two RTX PRO 6000 Blackwell Server Edition GPUs with 24 logical
+CPUs. The warmup and all three measured videos passed full audio and video
+decode. The CPU-only command completed all three samples at each of 1, 2,
+and 4 concurrent streams.
 
 ## 1. Build and choose the CPU placement
 
