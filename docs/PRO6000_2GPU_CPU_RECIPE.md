@@ -8,9 +8,13 @@ encoder threads per stream, and concurrency on both hosts.
 The FastH3 workload uses the pinned FL2VA checkpoint, four-step FastH3 LoRA,
 AdaLN cache, fixed reference prompt and seed. Its output is **1280×704,
 362 frames, 24 fps, 15.083 s**, with audio. This two-card recipe uses BF16
-DiT, TP1/SP2, NCCL, FlashInfer Sage block-sparse attention, and CPU MP4
+DiT and sparse attention, TP1/SP2, NCCL shared-memory transport, and CPU MP4
 encoding. The [eight-card report](../benchmark/SM120/pro6000-fasth3.html)
 covers the separate MXFP8 and RDMA workload.
+
+The CPU-only path has completed a smoke test. End-to-end validation of the
+two-GPU profile is in progress. An earlier Sage and peer-to-peer profile
+hit a GPU driver fault during warmup.
 
 ## 1. Build and choose the CPU placement
 

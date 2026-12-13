@@ -36,10 +36,14 @@ def two_gpu_case():
             "TORCH_CUDA_ARCH_LIST", "TRANSFORMERS_OFFLINE", "VLLM_PLUGINS",
             "VLLM_USE_DEEP_GEMM", "VLLM_WORKER_MULTIPROC_METHOD",
             "VLLM_OMNI_UPLOAD_VIDEOS", "VLLM_OMNI_VIDEO_SYNC_TIMEOUT",
-            "VLLM_OMNI_H3_VSA_SAGE", "VLLM_OMNI_H3_CAKE_TMA_GRID_CONSTANT",
             "VLLM_OMNI_MINIMAX_H3_VAE_EXACT_OPS_SM120")
     case["environment"] = {key: case["environment"][key] for key in keep}
-    case["environment"]["VLLM_OMNI_MINIMAX_H3_GPU_UINT8_OUTPUT"] = "1"
+    case["environment"].update({
+        "NCCL_IB_DISABLE": "1",
+        "NCCL_P2P_DISABLE": "1",
+        "VLLM_OMNI_H3_VSA_SAGE": "bf16",
+        "VLLM_OMNI_MINIMAX_H3_GPU_UINT8_OUTPUT": "1",
+    })
     return case
 
 
@@ -66,7 +70,7 @@ def run_h3(args):
     for path in launch["environment"].values():
         if path.startswith(str(output / "cache") + "/"):
             Path(path).mkdir(parents=True, exist_ok=True)
-    report = {"status": "running", "profile": "FastH3 BF16 TP1/SP2, NCCL, CPU MP4",
+    report = {"status": "running", "profile": "FastH3 BF16 TP1/SP2, NCCL shared memory, CPU MP4",
               "gpu_names": [g["name"] for g in gpus], "cpu_affinity": affinity,
               "lscpu": benchmark.command(["lscpu"]), "requests": []}
     benchmark.save(output / "launch.json", launch)
