@@ -11,6 +11,7 @@ audio/video output overlap, and Ulysses/RDMA communication**.
 
 [PRO 5000 data](benchmark/SM120/README.md) ·
 [PRO 6000 results](benchmark/SM120/pro6000-fasth3.html) ·
+[Two-GPU PRO 6000 CPU recipe](docs/PRO6000_2GPU_CPU_RECIPE.md) ·
 [Run on PRO 5500](docs/PRO5500.md) ·
 [Docker setup](docs/SM120_DOCKER.md) ·
 [Intermediate stages](benchmark/SM120/TRADEOFFS.md) ·
